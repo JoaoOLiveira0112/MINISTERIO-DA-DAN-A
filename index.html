@@ -25,9 +25,14 @@
   <div class="max-w-5xl mx-auto flex flex-col gap-5">
     <!-- Barra superior discreta -->
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 glass-light border border-amber-200/80 px-3.5 py-1.5 rounded-full shadow-xs">
-        <span id="role-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-        <span id="sync-status" class="text-slate-600 font-semibold">Conectando ao Turso...</span>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 glass-light border border-amber-200/80 px-3.5 py-1.5 rounded-full shadow-xs">
+          <span id="role-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="sync-status" class="text-slate-600 font-semibold">Conectando ao Turso...</span>
+        </div>
+        <button onclick="manualRefresh()" class="px-3 py-1.5 rounded-full glass-light hover:bg-amber-50 border border-amber-200/80 text-slate-700 font-bold shadow-xs transition">
+          Atualizar
+        </button>
       </div>
 
       <div class="flex items-center gap-2">
@@ -215,10 +220,10 @@
         <h3 class="text-base font-black text-slate-900">Acesso do Escalante</h3>
         <button type="button" onclick="closeLoginModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-500">Digite o PIN e a senha do escalante para editar a escala.</p>
+      <p id="login-hint" class="text-xs text-slate-500">Digite o PIN e a senha do escalante para editar a escala.</p>
       <input id="login-pin" type="password" inputmode="numeric" required placeholder="PIN" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
       <input id="login-pass" type="password" required placeholder="Senha" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
-      <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Entrar</button>
+      <button id="btn-submit-login" type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Entrar</button>
     </form>
   </div>
 
@@ -279,9 +284,11 @@
     }
 
     function getCredentials() {
+      const hasRemotePin = Object.prototype.hasOwnProperty.call(remoteConfig, "pin") && String(remoteConfig.pin).trim() !== "";
+      const hasRemotePass = Object.prototype.hasOwnProperty.call(remoteConfig, "pass") && String(remoteConfig.pass).trim() !== "";
       return {
-        pin: String(remoteConfig.pin ?? localStorage.getItem("escala_auth_pin") ?? DEFAULT_PIN).trim(),
-        pass: String(remoteConfig.pass ?? localStorage.getItem("escala_auth_pass") ?? DEFAULT_PASS).trim()
+        pin: hasRemotePin ? String(remoteConfig.pin).trim() : String(localStorage.getItem("escala_auth_pin") || DEFAULT_PIN).trim(),
+        pass: hasRemotePass ? String(remoteConfig.pass).trim() : String(localStorage.getItem("escala_auth_pass") || DEFAULT_PASS).trim()
       };
     }
 
@@ -335,8 +342,14 @@
       return { type: "text", value: String(val) };
     }
 
+    async function manualRefresh() {
+      if (!tursoConfig.url || !tursoConfig.token) return;
+      await syncFromTurso().catch(() => {});
+    }
+
     async function setRemoteConfig(chave, valor) {
-      remoteConfig[chave] = String(valor);
+      const cleanVal = String(valor).trim();
+      remoteConfig[chave] = cleanVal;
       if (tursoConfig.url && tursoConfig.token) {
         await tursoPipeline([
           {
@@ -350,11 +363,11 @@
           },
           {
             type: "execute",
-            stmt: {
-              sql: `INSERT INTO escala_config (chave, valor) VALUES (?, ?)
-                    ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor`,
-              args: [sqlArg(chave), sqlArg(valor)]
-            }
+            stmt: { sql: "DELETE FROM escala_config WHERE chave = ?", args: [sqlArg(chave)] }
+          },
+          {
+            type: "execute",
+            stmt: { sql: "INSERT INTO escala_config (chave, valor) VALUES (?, ?)", args: [sqlArg(chave), sqlArg(cleanVal)] }
           }
         ]);
       }
@@ -437,7 +450,7 @@
       cRows.forEach(r => {
         const k = r[0]?.value;
         const v = r[1]?.value;
-        if (k && v !== undefined) cfg[k] = String(v).trim();
+        if (k && v !== undefined) cfg[String(k).trim()] = String(v).trim();
       });
       remoteConfig = cfg;
 
@@ -476,9 +489,17 @@
     async function openLoginModal() {
       document.getElementById("login-pin").value = "";
       document.getElementById("login-pass").value = "";
+      document.getElementById("login-hint").textContent = "Sincronizando acesso com o banco...";
       document.getElementById("login-modal").classList.remove("hidden");
       if (tursoConfig.url && tursoConfig.token) {
-        await syncFromTurso().catch(() => {});
+        try {
+          await syncFromTurso();
+          document.getElementById("login-hint").textContent = "Digite o PIN e a senha do escalante para editar a escala.";
+        } catch (_) {
+          document.getElementById("login-hint").textContent = "Digite o PIN e a senha do escalante.";
+        }
+      } else {
+        document.getElementById("login-hint").textContent = "Digite o PIN e a senha do escalante.";
       }
     }
 
@@ -488,14 +509,23 @@
 
     async function submitLogin(e) {
       e.preventDefault();
+      const btn = document.getElementById("btn-submit-login");
       const pin = document.getElementById("login-pin").value.trim();
       const pass = document.getElementById("login-pass").value.trim();
 
-      if (tursoConfig.url && tursoConfig.token) {
-        await syncFromTurso().catch(() => {});
-      }
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        if (tursoConfig.url && tursoConfig.token) {
+          await syncFromTurso();
+        }
+      } catch (_) {}
 
       const creds = getCredentials();
+      btn.disabled = false;
+      btn.textContent = "Entrar";
+
       if (pin === creds.pin && pass === creds.pass) {
         isEscalante = true;
         closeLoginModal();
@@ -562,7 +592,7 @@
         await syncFromTurso();
         document.getElementById("new-pin").value = "";
         document.getElementById("new-pass").value = "";
-        alert("PIN e senha salvos online! Agora já funcionam no celular e em qualquer aparelho.");
+        alert(`Acesso atualizado no banco online! PIN e senha prontos para uso em qualquer aparelho.`);
       } catch (err) {
         alert("Erro ao salvar PIN/senha no Turso: " + err.message);
       }
