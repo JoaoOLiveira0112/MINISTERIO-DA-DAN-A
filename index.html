@@ -280,8 +280,8 @@
 
     function getCredentials() {
       return {
-        pin: remoteConfig.pin || localStorage.getItem("escala_auth_pin") || DEFAULT_PIN,
-        pass: remoteConfig.pass || localStorage.getItem("escala_auth_pass") || DEFAULT_PASS
+        pin: String(remoteConfig.pin ?? localStorage.getItem("escala_auth_pin") ?? DEFAULT_PIN).trim(),
+        pass: String(remoteConfig.pass ?? localStorage.getItem("escala_auth_pass") ?? DEFAULT_PASS).trim()
       };
     }
 
@@ -336,9 +336,18 @@
     }
 
     async function setRemoteConfig(chave, valor) {
-      remoteConfig[chave] = valor;
+      remoteConfig[chave] = String(valor);
       if (tursoConfig.url && tursoConfig.token) {
         await tursoPipeline([
+          {
+            type: "execute",
+            stmt: {
+              sql: `CREATE TABLE IF NOT EXISTS escala_config (
+                chave TEXT PRIMARY KEY,
+                valor TEXT NOT NULL
+              )`
+            }
+          },
           {
             type: "execute",
             stmt: {
@@ -428,7 +437,7 @@
       cRows.forEach(r => {
         const k = r[0]?.value;
         const v = r[1]?.value;
-        if (k && v !== undefined) cfg[k] = v;
+        if (k && v !== undefined) cfg[k] = String(v).trim();
       });
       remoteConfig = cfg;
 
@@ -469,7 +478,7 @@
       document.getElementById("login-pass").value = "";
       document.getElementById("login-modal").classList.remove("hidden");
       if (tursoConfig.url && tursoConfig.token) {
-        syncFromTurso().catch(() => {});
+        await syncFromTurso().catch(() => {});
       }
     }
 
@@ -540,15 +549,22 @@
 
       localStorage.setItem("escala_auth_pin", newPin);
       localStorage.setItem("escala_auth_pass", newPass);
+      remoteConfig.pin = newPin;
+      remoteConfig.pass = newPass;
+
+      if (!tursoConfig.url || !tursoConfig.token) {
+        return alert("PIN e senha salvos neste aparelho (modo local sem Turso).");
+      }
 
       try {
         await setRemoteConfig("pin", newPin);
         await setRemoteConfig("pass", newPass);
+        await syncFromTurso();
         document.getElementById("new-pin").value = "";
         document.getElementById("new-pass").value = "";
         alert("PIN e senha salvos online! Agora já funcionam no celular e em qualquer aparelho.");
       } catch (err) {
-        alert("Salvo neste aparelho, mas houve erro ao sincronizar no Turso: " + err.message);
+        alert("Erro ao salvar PIN/senha no Turso: " + err.message);
       }
     }
 
