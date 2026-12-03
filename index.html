@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ministério da Dança — Escala Facilitada</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #fdfbf7 0%, #f3f6fb 50%, #fef6e7 100%);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 p-4 sm:p-6">
+  <div id="bg-tint" class="fixed inset-0 bg-white/35 pointer-events-none -z-10"></div>
+
+  <div class="max-w-5xl mx-auto flex flex-col gap-5">
+    <!-- Barra superior discreta -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 glass-light border border-amber-200/80 px-3.5 py-1.5 rounded-full shadow-xs">
+        <span id="role-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span id="sync-status" class="text-slate-600 font-semibold">Conectando ao Turso...</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-login" onclick="openLoginModal()" class="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold shadow-xs transition">
+          Acesso Escalante
+        </button>
+        <button id="btn-logout" onclick="logoutEscalante()" class="hidden px-4 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-extrabold transition">
+          Sair do Escalante
+        </button>
+        <button id="btn-settings" onclick="toggleSettingsPanel()" class="hidden px-4 py-1.5 rounded-xl glass-light hover:bg-amber-50 text-slate-700 font-extrabold border border-amber-200 transition">
+          Configurações
+        </button>
+      </div>
+    </div>
+
+    <!-- Cabeçalho Principal: Ministério da Dança + Silhuetas -->
+    <header class="relative overflow-hidden glass-light border border-amber-200/90 rounded-3xl p-6 sm:p-10 shadow-lg text-center">
+      <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-96 h-44 bg-amber-300/25 blur-3xl rounded-full pointer-events-none"></div>
+
+      <svg class="hidden sm:block absolute left-5 bottom-0 h-36 w-auto text-amber-600/20 pointer-events-none" viewBox="0 0 120 180" fill="currentColor">
+        <circle cx="62" cy="24" r="10"/>
+        <path d="M58 38 C46 58, 30 74, 14 64 L18 72 C36 82, 48 72, 54 64 L48 106 L22 152 L32 157 L57 116 L76 164 L87 159 L67 108 L74 68 C88 82, 102 88, 114 76 L108 68 C98 76, 86 68, 74 48 Z"/>
+      </svg>
+      <svg class="hidden sm:block absolute right-5 bottom-0 h-36 w-auto text-sky-700/20 pointer-events-none" viewBox="0 0 120 180" fill="currentColor">
+        <circle cx="58" cy="22" r="10"/>
+        <path d="M55 36 C40 46, 22 36, 12 22 L6 29 C18 46, 36 56, 52 54 L50 104 L28 158 L39 162 L60 114 L84 152 L94 146 L70 104 L68 56 C86 52, 102 38, 112 20 L103 15 C94 30, 80 42, 65 44 Z"/>
+      </svg>
+
+      <div class="relative z-10 flex flex-col items-center">
+        <div class="flex items-center gap-2 text-amber-700 mb-2">
+          <svg class="w-6 h-6" viewBox="0 0 64 64" fill="currentColor">
+            <circle cx="32" cy="11" r="4"/>
+            <path d="M30 17 C23 25, 14 29, 7 24 L9 29 C17 34, 24 30, 28 25 L25 41 L14 57 L19 59 L30 44 L40 59 L45 57 L34 41 L36 26 C42 32, 50 34, 57 28 L54 24 C49 28, 42 25, 36 17 Z"/>
+          </svg>
+          <span class="text-xs font-black uppercase tracking-[0.25em]">Escala Facilitada</span>
+          <svg class="w-6 h-6" viewBox="0 0 64 64" fill="currentColor">
+            <circle cx="32" cy="11" r="4"/>
+            <path d="M30 17 C24 23, 15 20, 9 13 L6 17 C13 26, 22 29, 29 27 L27 42 L18 58 L23 60 L32 45 L42 58 L47 55 L36 41 L36 27 C43 26, 51 20, 56 12 L52 9 C47 16, 41 21, 35 22 Z"/>
+          </svg>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-slate-900">
+          Ministério da Dança
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-600 mt-2 max-w-xl font-medium">
+          Datas escaladas, ministros responsáveis e vestes definidas para cada culto e apresentação.
+        </p>
+      </div>
+    </header>
+
+    <!-- Painel de Configurações do Escalante -->
+    <div id="panel-settings" class="hidden glass-light border border-amber-200 rounded-3xl p-5 shadow-lg flex flex-col gap-5">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h2 class="text-sm font-black text-slate-900">Configurações do Escalante</h2>
+        <button onclick="toggleSettingsPanel()" class="text-xs font-bold text-slate-500 hover:text-slate-800">Fechar ✕</button>
+      </div>
+
+      <!-- 1. Ministros e Vestes Salvos -->
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="bg-sky-50/70 border border-sky-200/80 rounded-2xl p-4 flex flex-col gap-2.5">
+          <h3 class="text-xs font-extrabold uppercase text-sky-800">Ministros Salvos</h3>
+          <div class="flex gap-2">
+            <input id="new-person-catalog" type="text" placeholder="Nome do ministro..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+            <button onclick="addPersonCatalog()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">Adicionar</button>
+          </div>
+          <div id="person-catalog-list" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
+        <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 flex flex-col gap-2.5">
+          <h3 class="text-xs font-extrabold uppercase text-amber-800">Vestes Salvas</h3>
+          <div class="flex gap-2">
+            <input id="new-outfit-catalog" type="text" placeholder="Ex: Túnica branca + faixa dourada..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+            <button onclick="addOutfitCatalog()" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Adicionar</button>
+          </div>
+          <div id="outfit-catalog-list" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+      </div>
+
+      <!-- 2. Imagem de Fundo -->
+      <div class="flex flex-col gap-2 border-t border-slate-200 pt-4">
+        <h3 class="text-xs font-extrabold uppercase text-slate-700">Imagem de Fundo</h3>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Enviar imagem do computador/celular</label>
+            <input type="file" accept="image/*" onchange="handleBgFile(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-amber-600 file:text-white file:font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Ou colar URL da imagem</label>
+            <div class="flex gap-2">
+              <input id="bg-url-input" type="url" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+              <button onclick="applyBgUrl()" class="px-3 py-2 rounded-xl bg-amber-600 text-xs font-bold text-white">Aplicar</button>
+            </div>
+          </div>
+        </div>
+        <button onclick="clearBg()" class="self-start text-xs font-bold text-rose-600 hover:underline">Voltar para o fundo claro padrão</button>
+      </div>
+
+      <!-- 3. Alterar PIN / Senha -->
+      <div class="flex flex-col gap-2 border-t border-slate-200 pt-4">
+        <h3 class="text-xs font-extrabold uppercase text-slate-700">PIN / Senha do Escalante</h3>
+        <div class="grid sm:grid-cols-3 gap-2.5">
+          <input id="new-pin" type="password" placeholder="Novo PIN (ex: 4589)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+          <input id="new-pass" type="password" placeholder="Nova Senha" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+          <button onclick="updateCredentials()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-extrabold text-white">Salvar Acesso</button>
+        </div>
+      </div>
+
+      <!-- 4. Conexão Turso -->
+      <div class="flex flex-col gap-2 border-t border-slate-200 pt-4">
+        <h3 class="text-xs font-extrabold uppercase text-slate-700">Banco Online (Turso)</h3>
+        <p class="text-xs text-slate-500">Conectado ao banco <code class="text-slate-700">escala-pedrinho0112</code> via Turso.</p>
+        <div class="grid sm:grid-cols-2 gap-2.5">
+          <input id="turso-url" type="text" placeholder="libsql://seu-banco.turso.io" class="px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+          <input id="turso-token" type="password" placeholder="Token do Turso" class="px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="connectTurso()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Conectar Online</button>
+          <button onclick="disconnectTurso()" class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Usar Modo Local</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navegação de Mês -->
+    <div class="glass-light border border-amber-200/80 rounded-3xl px-4 py-3 flex items-center justify-between shadow-sm">
+      <button onclick="changeMonth(-1)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-black transition">←</button>
+      <h2 id="month-label" class="text-base sm:text-xl font-black capitalize text-slate-900">Mês / Ano</h2>
+      <button onclick="changeMonth(1)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-black transition">→</button>
+    </div>
+
+    <!-- Tabela das Datas Escaladas -->
+    <section class="glass-light border border-amber-200/80 rounded-3xl p-4 sm:p-6 shadow-md">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm sm:text-base font-black text-slate-900">Escala do Mês</h3>
+        <span id="table-count" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">0 datas</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b-2 border-amber-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <th class="py-3 pr-4">Dia / Data</th>
+              <th class="py-3 px-4">Ministros</th>
+              <th class="py-3 pl-4">Vestes</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-table-body" class="divide-y divide-slate-200/80 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Observação Fixa -->
+    <section class="bg-amber-50/95 border-2 border-amber-300 rounded-3xl p-5 sm:p-6 shadow-sm">
+      <div class="flex items-start gap-3">
+        <span class="w-9 h-9 rounded-2xl bg-amber-500 text-white font-black flex items-center justify-center shrink-0 text-base shadow-xs">!</span>
+        <div>
+          <h3 class="text-xs font-black uppercase tracking-widest text-amber-800 mb-1">Observação</h3>
+          <p class="text-xs sm:text-sm font-extrabold text-slate-800 leading-relaxed uppercase">
+            Estar obrigatoriamente de legging e collant! Chegar com 15 min de antecedência e, na semana que for dançar, tirar um tempo para ouvir os louvores e se conectar com Deus.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Calendário do Escalante -->
+    <section id="escalante-calendar-section" class="hidden glass-light border-2 border-sky-300 rounded-3xl p-4 sm:p-6 shadow-md">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-sky-900">Calendário do Escalante</h3>
+          <p class="text-xs text-slate-600">Clique em qualquer dia para definir os ministros e as vestes.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold uppercase text-slate-500 mb-2">
+        <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+      </div>
+
+      <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+    </section>
+  </div>
+
+  <!-- Modal Login PIN + Senha -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <form onsubmit="submitLogin(event)" class="bg-white border border-amber-200 w-full max-w-xs rounded-3xl p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-slate-900">Acesso do Escalante</h3>
+        <button type="button" onclick="closeLoginModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">Padrão inicial: PIN <strong class="text-slate-800">1234</strong> e senha <strong class="text-slate-800">escala2026</strong></p>
+      <input id="login-pin" type="password" inputmode="numeric" required placeholder="PIN" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
+      <input id="login-pass" type="password" required placeholder="Senha" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Entrar</button>
+    </form>
+  </div>
+
+  <!-- Modal de Edição do Dia -->
+  <div id="day-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <form onsubmit="saveDayAssignment(event)" class="bg-white border border-amber-200 w-full max-w-md rounded-3xl p-5 shadow-2xl flex flex-col gap-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold text-amber-700">Escalar data</p>
+          <h3 id="modal-date-title" class="text-lg font-black text-slate-900"></h3>
+        </div>
+        <button type="button" onclick="closeDayModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Ministros</label>
+        <input id="input-person" type="text" placeholder="Ex: Ana, Lucas, Beatriz..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
+        <div id="quick-people-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Vestes</label>
+        <input id="input-outfit" type="text" placeholder="Ex: Saia longa vinho + blusa branca" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
+        <div id="quick-outfit-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button type="button" onclick="clearDayAssignment()" class="px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">
+          Remover data
+        </button>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+          Salvar na escala
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const DEFAULT_PIN = "1234";
+    const DEFAULT_PASS = "escala2026";
+    const DEFAULT_TURSO_URL = "libsql://escala-pedrinho0112.aws-sa-east-1.turso.io";
+    const DEFAULT_TURSO_TOKEN = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTYyNjkxNTgsImlkIjoiMDFhMjM5ZjgtZGMwMS03YzBlLTgyYTQtNWNmYzgwZDJkNTMzIiwia2lkIjoiTlJMOFVuanBGd3JmdUlDQlZwYnZvSk0zbTVhc3RFLVVwTk9RcGcwUzJwcyIsInJpZCI6Ijk5ZTYwNzkzLTYxYmUtNDJkYi05ODhiLTJhMTEzOWMyOWI2ZCJ9.j65R-IJgZYwEW19038Vsm7uCS-zmsuEEXq2wWZSe8NBW-6LmYphA0fM0Bn6DcoE3wDbvzo7CHS0ELdlAhisACw";
+
+    let isEscalante = false;
+    let currentViewDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let selectedIso = null;
+    let tursoConfig = { url: "", token: "" };
+    let assignments = {};
+    let peopleCatalog = [];
+    let outfitCatalog = [];
+
+    function normalizeTursoHttpUrl(rawUrl) {
+      return rawUrl.trim().replace(/^libsql:\/\//i, "https://").replace(/\/+$/, "");
+    }
+
+    function getCredentials() {
+      return {
+        pin: localStorage.getItem("escala_auth_pin") || DEFAULT_PIN,
+        pass: localStorage.getItem("escala_auth_pass") || DEFAULT_PASS
+      };
+    }
+
+    function loadLocalState() {
+      assignments = JSON.parse(localStorage.getItem("escala_danca_dias") || "{}");
+      peopleCatalog = JSON.parse(localStorage.getItem("escala_danca_pessoas") || "[]");
+      outfitCatalog = JSON.parse(localStorage.getItem("escala_danca_roupas") || "[]");
+
+      const savedBg = localStorage.getItem("escala_danca_bg");
+      if (savedBg) document.body.style.backgroundImage = `url("${savedBg}")`;
+
+      const url = localStorage.getItem("escala_turso_url") || DEFAULT_TURSO_URL;
+      const token = localStorage.getItem("escala_turso_token") || DEFAULT_TURSO_TOKEN;
+      if (url && token) {
+        tursoConfig = { url: normalizeTursoHttpUrl(url), token: token.trim() };
+        document.getElementById("turso-url").value = url;
+        document.getElementById("turso-token").value = token;
+        initTurso().catch(() => {});
+      } else {
+        document.getElementById("sync-status").textContent = "Modo local";
+      }
+    }
+
+    function saveLocalState() {
+      localStorage.setItem("escala_danca_dias", JSON.stringify(assignments));
+      localStorage.setItem("escala_danca_pessoas", JSON.stringify(peopleCatalog));
+      localStorage.setItem("escala_danca_roupas", JSON.stringify(outfitCatalog));
+    }
+
+    async function tursoPipeline(requests) {
+      if (!tursoConfig.url || !tursoConfig.token) throw new Error("Turso não configurado");
+      const res = await fetch(`${tursoConfig.url}/v2/pipeline`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${tursoConfig.token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          requests: [...requests, { type: "close" }]
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const firstErr = (data.results || []).find(r => r.type === "error");
+      if (firstErr) throw new Error(firstErr.error?.message || "Erro SQL no Turso");
+      return data.results || [];
+    }
+
+    function sqlArg(val) {
+      if (val === null || val === undefined) return { type: "null" };
+      return { type: "text", value: String(val) };
+    }
+
+    async function initTurso() {
+      document.getElementById("sync-status").textContent = "Sincronizando com Turso...";
+      try {
+        await tursoPipeline([
+          {
+            type: "execute",
+            stmt: {
+              sql: `CREATE TABLE IF NOT EXISTS escala_dias (
+                data_iso TEXT PRIMARY KEY,
+                pessoa TEXT NOT NULL,
+                roupa TEXT NOT NULL DEFAULT '',
+                atualizado_em TEXT NOT NULL DEFAULT ''
+              )`
+            }
+          },
+          {
+            type: "execute",
+            stmt: {
+              sql: `CREATE TABLE IF NOT EXISTS escala_pessoas (
+                nome TEXT PRIMARY KEY
+              )`
+            }
+          },
+          {
+            type: "execute",
+            stmt: {
+              sql: `CREATE TABLE IF NOT EXISTS escala_roupas (
+                descricao TEXT PRIMARY KEY
+              )`
+            }
+          }
+        ]);
+        await syncFromTurso();
+      } catch (err) {
+        document.getElementById("sync-status").textContent = "Modo local (erro ao conectar no Turso)";
+        throw err;
+      }
+    }
+
+    async function syncFromTurso() {
+      const results = await tursoPipeline([
+        { type: "execute", stmt: { sql: "SELECT data_iso, pessoa, roupa FROM escala_dias" } },
+        { type: "execute", stmt: { sql: "SELECT nome FROM escala_pessoas ORDER BY nome ASC" } },
+        { type: "execute", stmt: { sql: "SELECT descricao FROM escala_roupas ORDER BY descricao ASC" } }
+      ]);
+
+      const dayRows = results[0]?.response?.result?.rows || [];
+      const map = {};
+      dayRows.forEach(r => {
+        const iso = r[0]?.value;
+        const pessoa = r[1]?.value || "";
+        const roupa = r[2]?.value || "";
+        if (iso && (pessoa || roupa)) map[iso] = { pessoa, roupa };
+      });
+      assignments = map;
+
+      const pRows = results[1]?.response?.result?.rows || [];
+      peopleCatalog = pRows.map(r => r[0]?.value).filter(Boolean);
+
+      const rRows = results[2]?.response?.result?.rows || [];
+      outfitCatalog = rRows.map(r => r[0]?.value).filter(Boolean);
+
+      saveLocalState();
+      renderAll();
+      document.getElementById("sync-status").textContent = "Online via Turso";
+    }
+
+    async function connectTurso() {
+      const rawUrl = document.getElementById("turso-url").value.trim();
+      const token = document.getElementById("turso-token").value.trim();
+      if (!rawUrl || !token) return alert("Preencha a URL e o Token do Turso.");
+      localStorage.setItem("escala_turso_url", rawUrl);
+      localStorage.setItem("escala_turso_token", token);
+      tursoConfig = { url: normalizeTursoHttpUrl(rawUrl), token };
+      await initTurso();
+    }
+
+    function disconnectTurso() {
+      localStorage.removeItem("escala_turso_url");
+      localStorage.removeItem("escala_turso_token");
+      tursoConfig = { url: "", token: "" };
+      document.getElementById("sync-status").textContent = "Modo local";
+    }
+
+    function openLoginModal() {
+      document.getElementById("login-pin").value = "";
+      document.getElementById("login-pass").value = "";
+      document.getElementById("login-modal").classList.remove("hidden");
+    }
+
+    function closeLoginModal() {
+      document.getElementById("login-modal").classList.add("hidden");
+    }
+
+    function submitLogin(e) {
+      e.preventDefault();
+      const pin = document.getElementById("login-pin").value.trim();
+      const pass = document.getElementById("login-pass").value.trim();
+      const creds = getCredentials();
+
+      if (pin === creds.pin && pass === creds.pass) {
+        isEscalante = true;
+        closeLoginModal();
+        updateRoleUI();
+        renderAll();
+      } else {
+        alert("PIN ou senha incorretos.");
+      }
+    }
+
+    function logoutEscalante() {
+      isEscalante = false;
+      document.getElementById("panel-settings").classList.add("hidden");
+      closeDayModal();
+      updateRoleUI();
+      renderAll();
+    }
+
+    function updateRoleUI() {
+      const dot = document.getElementById("role-dot");
+      const btnLogin = document.getElementById("btn-login");
+      const btnLogout = document.getElementById("btn-logout");
+      const btnSettings = document.getElementById("btn-settings");
+      const calSection = document.getElementById("escalante-calendar-section");
+
+      if (isEscalante) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        btnLogin.classList.add("hidden");
+        btnLogout.classList.remove("hidden");
+        btnSettings.classList.remove("hidden");
+        calSection.classList.remove("hidden");
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        btnLogin.classList.remove("hidden");
+        btnLogout.classList.add("hidden");
+        btnSettings.classList.add("hidden");
+        calSection.classList.add("hidden");
+      }
+    }
+
+    function toggleSettingsPanel() {
+      if (!isEscalante) return;
+      document.getElementById("panel-settings").classList.toggle("hidden");
+      renderCatalogLists();
+    }
+
+    function updateCredentials() {
+      const newPin = document.getElementById("new-pin").value.trim();
+      const newPass = document.getElementById("new-pass").value.trim();
+      if (!newPin || !newPass) return alert("Preencha o novo PIN e a nova senha.");
+      localStorage.setItem("escala_auth_pin", newPin);
+      localStorage.setItem("escala_auth_pass", newPass);
+      document.getElementById("new-pin").value = "";
+      document.getElementById("new-pass").value = "";
+      alert("PIN e senha salvos!");
+    }
+
+    async function addPersonCatalog() {
+      const input = document.getElementById("new-person-catalog");
+      const nome = input.value.trim();
+      if (!nome) return;
+      if (!peopleCatalog.includes(nome)) {
+        peopleCatalog.push(nome);
+        saveLocalState();
+        renderCatalogLists();
+        if (tursoConfig.url) {
+          await tursoPipeline([
+            { type: "execute", stmt: { sql: "INSERT OR IGNORE INTO escala_pessoas (nome) VALUES (?)", args: [sqlArg(nome)] } }
+          ]).catch(() => {});
+        }
+      }
+      input.value = "";
+    }
+
+    async function removePersonCatalog(nome) {
+      peopleCatalog = peopleCatalog.filter(n => n !== nome);
+      saveLocalState();
+      renderCatalogLists();
+      if (tursoConfig.url) {
+        await tursoPipeline([
+          { type: "execute", stmt: { sql: "DELETE FROM escala_pessoas WHERE nome = ?", args: [sqlArg(nome)] } }
+        ]).catch(() => {});
+      }
+    }
+
+    async function addOutfitCatalog() {
+      const input = document.getElementById("new-outfit-catalog");
+      const descricao = input.value.trim();
+      if (!descricao) return;
+      if (!outfitCatalog.includes(descricao)) {
+        outfitCatalog.push(descricao);
+        saveLocalState();
+        renderCatalogLists();
+        if (tursoConfig.url) {
+          await tursoPipeline([
+            { type: "execute", stmt: { sql: "INSERT OR IGNORE INTO escala_roupas (descricao) VALUES (?)", args: [sqlArg(descricao)] } }
+          ]).catch(() => {});
+        }
+      }
+      input.value = "";
+    }
+
+    async function removeOutfitCatalog(descricao) {
+      outfitCatalog = outfitCatalog.filter(r => r !== descricao);
+      saveLocalState();
+      renderCatalogLists();
+      if (tursoConfig.url) {
+        await tursoPipeline([
+          { type: "execute", stmt: { sql: "DELETE FROM escala_roupas WHERE descricao = ?", args: [sqlArg(descricao)] } }
+        ]).catch(() => {});
+      }
+    }
+
+    function renderCatalogLists() {
+      document.getElementById("person-catalog-list").innerHTML = peopleCatalog.length
+        ? peopleCatalog.map(nome => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-sky-200 text-xs font-semibold text-slate-700">
+              ${escapeHtml(nome)}
+              <button onclick="removePersonCatalog('${escapeAttr(nome)}')" class="text-rose-500 font-bold">✕</button>
+            </span>
+          `).join("")
+        : `<span class="text-xs text-slate-400">Nenhum ministro cadastrado ainda.</span>`;
+
+      document.getElementById("outfit-catalog-list").innerHTML = outfitCatalog.length
+        ? outfitCatalog.map(roupa => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-700">
+              ${escapeHtml(roupa)}
+              <button onclick="removeOutfitCatalog('${escapeAttr(roupa)}')" class="text-rose-500 font-bold">✕</button>
+            </span>
+          `).join("")
+        : `<span class="text-xs text-slate-400">Nenhuma veste cadastrada ainda.</span>`;
+    }
+
+    function handleBgFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.body.style.backgroundImage = `url("${reader.result}")`;
+        try { localStorage.setItem("escala_danca_bg", reader.result); } catch (_) {}
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyBgUrl() {
+      const url = document.getElementById("bg-url-input").value.trim();
+      if (!url) return;
+      document.body.style.backgroundImage = `url("${url}")`;
+      localStorage.setItem("escala_danca_bg", url);
+    }
+
+    function clearBg() {
+      document.body.style.backgroundImage = "";
+      localStorage.removeItem("escala_danca_bg");
+    }
+
+    function changeMonth(delta) {
+      currentViewDate = new Date(currentViewDate.getFullYear(), currentViewDate.getMonth() + delta, 1);
+      renderAll();
+    }
+
+    function toIsoDate(year, monthIndex, day) {
+      const m = String(monthIndex + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      return `${year}-${m}-${d}`;
+    }
+
+    function renderAll() {
+      const year = currentViewDate.getFullYear();
+      const month = currentViewDate.getMonth();
+      const monthLabel = currentViewDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      document.getElementById("month-label").textContent = monthLabel;
+
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const scheduledRows = [];
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = toIsoDate(year, month, day);
+        const item = assignments[iso];
+        if (item && (item.pessoa || item.roupa)) {
+          const weekday = new Date(year, month, day).toLocaleDateString("pt-BR", { weekday: "short" });
+          scheduledRows.push({ day, iso, weekday, pessoa: item.pessoa || "—", roupa: item.roupa || "—" });
+        }
+      }
+
+      document.getElementById("table-count").textContent =
+        `${scheduledRows.length} ${scheduledRows.length === 1 ? "data" : "datas"}`;
+
+      const tbody = document.getElementById("schedule-table-body");
+      if (!scheduledRows.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="3" class="py-8 text-center text-xs text-slate-500">
+              Nenhuma data escalada neste mês ainda.
+            </td>
+          </tr>`;
+      } else {
+        tbody.innerHTML = scheduledRows.map(r => `
+          <tr class="hover:bg-amber-50/60 transition">
+            <td class="py-3.5 pr-4 whitespace-nowrap font-black text-amber-800">
+              ${String(r.day).padStart(2, "0")}/${String(month + 1).padStart(2, "0")}
+              <span class="text-xs font-semibold text-slate-500 ml-1 capitalize">(${r.weekday.replace(".", "")})</span>
+            </td>
+            <td class="py-3.5 px-4 font-bold text-slate-900">${escapeHtml(r.pessoa)}</td>
+            <td class="py-3.5 pl-4 text-slate-700">${escapeHtml(r.roupa)}</td>
+          </tr>
+        `).join("");
+      }
+
+      if (isEscalante) {
+        const firstWeekday = new Date(year, month, 1).getDay();
+        const grid = document.getElementById("calendar-grid");
+        grid.innerHTML = "";
+
+        for (let i = 0; i < firstWeekday; i++) {
+          grid.innerHTML += `<div class="h-20 rounded-2xl bg-slate-100/70"></div>`;
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = toIsoDate(year, month, day);
+          const item = assignments[iso];
+          const hasData = Boolean(item && (item.pessoa || item.roupa));
+
+          grid.innerHTML += `
+            <button onclick="openDayModal('${iso}', ${day})" class="h-20 rounded-2xl p-1.5 flex flex-col justify-between text-left border transition ${
+              hasData
+                ? "bg-amber-100/90 border-amber-400 hover:border-amber-500 shadow-xs"
+                : "bg-white/90 border-slate-200 hover:border-sky-400"
+            }">
+              <span class="text-xs font-black ${hasData ? "text-amber-900" : "text-slate-600"}">${day}</span>
+              <span class="text-[11px] font-bold leading-tight line-clamp-2 ${hasData ? "text-slate-900" : "text-slate-400"}">
+                ${hasData ? escapeHtml(item.pessoa || item.roupa) : "Livre"}
+              </span>
+            </button>
+          `;
+        }
+      }
+    }
+
+    function openDayModal(iso, day) {
+      if (!isEscalante) return;
+      selectedIso = iso;
+      const monthName = currentViewDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      document.getElementById("modal-date-title").textContent = `${day} de ${monthName}`;
+
+      const item = assignments[iso] || { pessoa: "", roupa: "" };
+      document.getElementById("input-person").value = item.pessoa || "";
+      document.getElementById("input-outfit").value = item.roupa || "";
+
+      renderQuickChips();
+      document.getElementById("day-modal").classList.remove("hidden");
+    }
+
+    function renderQuickChips() {
+      document.getElementById("quick-people-chips").innerHTML = peopleCatalog.map(nome => `
+        <button type="button" onclick="appendPersonChip('${escapeAttr(nome)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold border border-sky-200">
+          + ${escapeHtml(nome)}
+        </button>
+      `).join("");
+
+      document.getElementById("quick-outfit-chips").innerHTML = outfitCatalog.map(roupa => `
+        <button type="button" onclick="selectOutfitChip('${escapeAttr(roupa)}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200">
+          ${escapeHtml(roupa)}
+        </button>
+      `).join("");
+    }
+
+    function appendPersonChip(nome) {
+      const input = document.getElementById("input-person");
+      const current = input.value.split(",").map(s => s.trim()).filter(Boolean);
+      if (!current.includes(nome)) {
+        current.push(nome);
+        input.value = current.join(", ");
+      }
+    }
+
+    function selectOutfitChip(roupa) {
+      document.getElementById("input-outfit").value = roupa;
+    }
+
+    function closeDayModal() {
+      document.getElementById("day-modal").classList.add("hidden");
+      selectedIso = null;
+    }
+
+    async function saveDayAssignment(e) {
+      e.preventDefault();
+      if (!isEscalante || !selectedIso) return;
+
+      const pessoa = document.getElementById("input-person").value.trim();
+      const roupa = document.getElementById("input-outfit").value.trim();
+
+      if (!pessoa && !roupa) {
+        await clearDayAssignment();
+        return;
+      }
+
+      const nomes = pessoa.split(",").map(s => s.trim()).filter(Boolean);
+      for (const nome of nomes) {
+        if (!peopleCatalog.includes(nome)) peopleCatalog.push(nome);
+      }
+      if (roupa && !outfitCatalog.includes(roupa)) {
+        outfitCatalog.push(roupa);
+      }
+
+      const isoSaved = selectedIso;
+      assignments[isoSaved] = { pessoa, roupa };
+      saveLocalState();
+      renderAll();
+      closeDayModal();
+
+      if (tursoConfig.url && tursoConfig.token) {
+        try {
+          const batch = [
+            {
+              type: "execute",
+              stmt: {
+                sql: `INSERT INTO escala_dias (data_iso, pessoa, roupa, atualizado_em)
+                      VALUES (?, ?, ?, ?)
+                      ON CONFLICT(data_iso) DO UPDATE SET
+                        pessoa = excluded.pessoa,
+                        roupa = excluded.roupa,
+                        atualizado_em = excluded.atualizado_em`,
+                args: [sqlArg(isoSaved), sqlArg(pessoa), sqlArg(roupa), sqlArg(new Date().toISOString())]
+              }
+            }
+          ];
+          nomes.forEach(nome => {
+            batch.push({
+              type: "execute",
+              stmt: { sql: "INSERT OR IGNORE INTO escala_pessoas (nome) VALUES (?)", args: [sqlArg(nome)] }
+            });
+          });
+          if (roupa) {
+            batch.push({
+              type: "execute",
+              stmt: { sql: "INSERT OR IGNORE INTO escala_roupas (descricao) VALUES (?)", args: [sqlArg(roupa)] }
+            });
+          }
+          await tursoPipeline(batch);
+          document.getElementById("sync-status").textContent = "Online via Turso";
+        } catch (err) {
+          alert("Salvo localmente, mas houve erro ao gravar no Turso: " + err.message);
+        }
+      }
+    }
+
+    async function clearDayAssignment() {
+      if (!isEscalante || !selectedIso) return;
+      const isoToDelete = selectedIso;
+      delete assignments[isoToDelete];
+      saveLocalState();
+      renderAll();
+      closeDayModal();
+
+      if (tursoConfig.url && tursoConfig.token) {
+        try {
+          await tursoPipeline([
+            { type: "execute", stmt: { sql: "DELETE FROM escala_dias WHERE data_iso = ?", args: [sqlArg(isoToDelete)] } }
+          ]);
+          document.getElementById("sync-status").textContent = "Online via Turso";
+        } catch (err) {
+          alert("Removido localmente, mas houve erro ao remover no Turso: " + err.message);
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    loadLocalState();
+    updateRoleUI();
+    renderAll();
+  </script>
+</body>
+</html>
