@@ -115,7 +115,7 @@
             <input type="file" accept="image/*" onchange="handleBgFile(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-amber-600 file:text-white file:font-bold" />
           </div>
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Ou colar URL da imagem</label>
+            <label class="block text-xs text-slate-600 mb-1">Ou colar URL da imagem (sincroniza em todos aparelhos)</label>
             <div class="flex gap-2">
               <input id="bg-url-input" type="url" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
               <button onclick="applyBgUrl()" class="px-3 py-2 rounded-xl bg-amber-600 text-xs font-bold text-white">Aplicar</button>
@@ -125,13 +125,13 @@
         <button onclick="clearBg()" class="self-start text-xs font-bold text-rose-600 hover:underline">Voltar para o fundo claro padrão</button>
       </div>
 
-      <!-- 3. Alterar PIN / Senha -->
+      <!-- 3. Alterar PIN / Senha (Sincronizado no Turso) -->
       <div class="flex flex-col gap-2 border-t border-slate-200 pt-4">
-        <h3 class="text-xs font-extrabold uppercase text-slate-700">PIN / Senha do Escalante</h3>
+        <h3 class="text-xs font-extrabold uppercase text-slate-700">PIN / Senha do Escalante (Vale em todos os aparelhos)</h3>
         <div class="grid sm:grid-cols-3 gap-2.5">
-          <input id="new-pin" type="password" placeholder="Novo PIN (ex: 4589)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
+          <input id="new-pin" type="password" inputmode="numeric" placeholder="Novo PIN (ex: 4589)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
           <input id="new-pass" type="password" placeholder="Nova Senha" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800" />
-          <button onclick="updateCredentials()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-extrabold text-white">Salvar Acesso</button>
+          <button onclick="updateCredentials()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-extrabold text-white">Salvar Acesso Online</button>
         </div>
       </div>
 
@@ -215,7 +215,7 @@
         <h3 class="text-base font-black text-slate-900">Acesso do Escalante</h3>
         <button type="button" onclick="closeLoginModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-500">Padrão inicial: PIN <strong class="text-slate-800">1234</strong> e senha <strong class="text-slate-800">escala2026</strong></p>
+      <p class="text-xs text-slate-500">Digite o PIN e a senha do escalante para editar a escala.</p>
       <input id="login-pin" type="password" inputmode="numeric" required placeholder="PIN" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
       <input id="login-pass" type="password" required placeholder="Senha" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
       <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Entrar</button>
@@ -234,8 +234,11 @@
       </div>
 
       <div>
-        <label class="block text-xs font-extrabold text-slate-700 mb-1">Ministros</label>
-        <input id="input-person" type="text" placeholder="Ex: Ana, Lucas, Beatriz..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-xs font-extrabold text-slate-700">Ministros (pode escolher vários no mesmo dia)</label>
+          <button type="button" onclick="clearPeopleInput()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600">Limpar</button>
+        </div>
+        <input id="input-person" type="text" oninput="renderQuickChips()" placeholder="Ex: Ana, Lucas, Beatriz..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900" />
         <div id="quick-people-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
       </div>
 
@@ -269,6 +272,7 @@
     let assignments = {};
     let peopleCatalog = [];
     let outfitCatalog = [];
+    let remoteConfig = {};
 
     function normalizeTursoHttpUrl(rawUrl) {
       return rawUrl.trim().replace(/^libsql:\/\//i, "https://").replace(/\/+$/, "");
@@ -276,8 +280,8 @@
 
     function getCredentials() {
       return {
-        pin: localStorage.getItem("escala_auth_pin") || DEFAULT_PIN,
-        pass: localStorage.getItem("escala_auth_pass") || DEFAULT_PASS
+        pin: remoteConfig.pin || localStorage.getItem("escala_auth_pin") || DEFAULT_PIN,
+        pass: remoteConfig.pass || localStorage.getItem("escala_auth_pass") || DEFAULT_PASS
       };
     }
 
@@ -331,6 +335,22 @@
       return { type: "text", value: String(val) };
     }
 
+    async function setRemoteConfig(chave, valor) {
+      remoteConfig[chave] = valor;
+      if (tursoConfig.url && tursoConfig.token) {
+        await tursoPipeline([
+          {
+            type: "execute",
+            stmt: {
+              sql: `INSERT INTO escala_config (chave, valor) VALUES (?, ?)
+                    ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor`,
+              args: [sqlArg(chave), sqlArg(valor)]
+            }
+          }
+        ]);
+      }
+    }
+
     async function initTurso() {
       document.getElementById("sync-status").textContent = "Sincronizando com Turso...";
       try {
@@ -361,6 +381,15 @@
                 descricao TEXT PRIMARY KEY
               )`
             }
+          },
+          {
+            type: "execute",
+            stmt: {
+              sql: `CREATE TABLE IF NOT EXISTS escala_config (
+                chave TEXT PRIMARY KEY,
+                valor TEXT NOT NULL
+              )`
+            }
           }
         ]);
         await syncFromTurso();
@@ -374,7 +403,8 @@
       const results = await tursoPipeline([
         { type: "execute", stmt: { sql: "SELECT data_iso, pessoa, roupa FROM escala_dias" } },
         { type: "execute", stmt: { sql: "SELECT nome FROM escala_pessoas ORDER BY nome ASC" } },
-        { type: "execute", stmt: { sql: "SELECT descricao FROM escala_roupas ORDER BY descricao ASC" } }
+        { type: "execute", stmt: { sql: "SELECT descricao FROM escala_roupas ORDER BY descricao ASC" } },
+        { type: "execute", stmt: { sql: "SELECT chave, valor FROM escala_config" } }
       ]);
 
       const dayRows = results[0]?.response?.result?.rows || [];
@@ -392,6 +422,25 @@
 
       const rRows = results[2]?.response?.result?.rows || [];
       outfitCatalog = rRows.map(r => r[0]?.value).filter(Boolean);
+
+      const cRows = results[3]?.response?.result?.rows || [];
+      const cfg = {};
+      cRows.forEach(r => {
+        const k = r[0]?.value;
+        const v = r[1]?.value;
+        if (k && v !== undefined) cfg[k] = v;
+      });
+      remoteConfig = cfg;
+
+      if (cfg.pin) localStorage.setItem("escala_auth_pin", cfg.pin);
+      if (cfg.pass) localStorage.setItem("escala_auth_pass", cfg.pass);
+      if (cfg.bg_url) {
+        document.body.style.backgroundImage = `url("${cfg.bg_url}")`;
+        localStorage.setItem("escala_danca_bg", cfg.bg_url);
+      } else if (cfg.bg_url === "") {
+        document.body.style.backgroundImage = "";
+        localStorage.removeItem("escala_danca_bg");
+      }
 
       saveLocalState();
       renderAll();
@@ -415,22 +464,29 @@
       document.getElementById("sync-status").textContent = "Modo local";
     }
 
-    function openLoginModal() {
+    async function openLoginModal() {
       document.getElementById("login-pin").value = "";
       document.getElementById("login-pass").value = "";
       document.getElementById("login-modal").classList.remove("hidden");
+      if (tursoConfig.url && tursoConfig.token) {
+        syncFromTurso().catch(() => {});
+      }
     }
 
     function closeLoginModal() {
       document.getElementById("login-modal").classList.add("hidden");
     }
 
-    function submitLogin(e) {
+    async function submitLogin(e) {
       e.preventDefault();
       const pin = document.getElementById("login-pin").value.trim();
       const pass = document.getElementById("login-pass").value.trim();
-      const creds = getCredentials();
 
+      if (tursoConfig.url && tursoConfig.token) {
+        await syncFromTurso().catch(() => {});
+      }
+
+      const creds = getCredentials();
       if (pin === creds.pin && pass === creds.pass) {
         isEscalante = true;
         closeLoginModal();
@@ -477,15 +533,23 @@
       renderCatalogLists();
     }
 
-    function updateCredentials() {
+    async function updateCredentials() {
       const newPin = document.getElementById("new-pin").value.trim();
       const newPass = document.getElementById("new-pass").value.trim();
       if (!newPin || !newPass) return alert("Preencha o novo PIN e a nova senha.");
+
       localStorage.setItem("escala_auth_pin", newPin);
       localStorage.setItem("escala_auth_pass", newPass);
-      document.getElementById("new-pin").value = "";
-      document.getElementById("new-pass").value = "";
-      alert("PIN e senha salvos!");
+
+      try {
+        await setRemoteConfig("pin", newPin);
+        await setRemoteConfig("pass", newPass);
+        document.getElementById("new-pin").value = "";
+        document.getElementById("new-pass").value = "";
+        alert("PIN e senha salvos online! Agora já funcionam no celular e em qualquer aparelho.");
+      } catch (err) {
+        alert("Salvo neste aparelho, mas houve erro ao sincronizar no Turso: " + err.message);
+      }
     }
 
     async function addPersonCatalog() {
@@ -575,16 +639,18 @@
       reader.readAsDataURL(file);
     }
 
-    function applyBgUrl() {
+    async function applyBgUrl() {
       const url = document.getElementById("bg-url-input").value.trim();
       if (!url) return;
       document.body.style.backgroundImage = `url("${url}")`;
       localStorage.setItem("escala_danca_bg", url);
+      await setRemoteConfig("bg_url", url).catch(() => {});
     }
 
-    function clearBg() {
+    async function clearBg() {
       document.body.style.backgroundImage = "";
       localStorage.removeItem("escala_danca_bg");
+      await setRemoteConfig("bg_url", "").catch(() => {});
     }
 
     function changeMonth(delta) {
@@ -684,12 +750,32 @@
       document.getElementById("day-modal").classList.remove("hidden");
     }
 
+    function getSelectedPeopleList() {
+      return document.getElementById("input-person").value
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function clearPeopleInput() {
+      document.getElementById("input-person").value = "";
+      renderQuickChips();
+    }
+
     function renderQuickChips() {
-      document.getElementById("quick-people-chips").innerHTML = peopleCatalog.map(nome => `
-        <button type="button" onclick="appendPersonChip('${escapeAttr(nome)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold border border-sky-200">
-          + ${escapeHtml(nome)}
-        </button>
-      `).join("");
+      const selected = getSelectedPeopleList().map(n => n.toLowerCase());
+      document.getElementById("quick-people-chips").innerHTML = peopleCatalog.map(nome => {
+        const isSelected = selected.includes(nome.toLowerCase());
+        return `
+          <button type="button" onclick="togglePersonChip('${escapeAttr(nome)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+            isSelected
+              ? "bg-sky-600 text-white border-sky-700 shadow-2xs"
+              : "bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200"
+          }">
+            ${isSelected ? "✓ " : "+ "}${escapeHtml(nome)}
+          </button>
+        `;
+      }).join("");
 
       document.getElementById("quick-outfit-chips").innerHTML = outfitCatalog.map(roupa => `
         <button type="button" onclick="selectOutfitChip('${escapeAttr(roupa)}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200">
@@ -698,13 +784,17 @@
       `).join("");
     }
 
-    function appendPersonChip(nome) {
+    function togglePersonChip(nome) {
       const input = document.getElementById("input-person");
-      const current = input.value.split(",").map(s => s.trim()).filter(Boolean);
-      if (!current.includes(nome)) {
+      const current = getSelectedPeopleList();
+      const idx = current.findIndex(n => n.toLowerCase() === nome.toLowerCase());
+      if (idx >= 0) {
+        current.splice(idx, 1);
+      } else {
         current.push(nome);
-        input.value = current.join(", ");
       }
+      input.value = current.join(", ");
+      renderQuickChips();
     }
 
     function selectOutfitChip(roupa) {
@@ -720,7 +810,8 @@
       e.preventDefault();
       if (!isEscalante || !selectedIso) return;
 
-      const pessoa = document.getElementById("input-person").value.trim();
+      const nomes = getSelectedPeopleList();
+      const pessoa = nomes.join(", ");
       const roupa = document.getElementById("input-outfit").value.trim();
 
       if (!pessoa && !roupa) {
@@ -728,7 +819,6 @@
         return;
       }
 
-      const nomes = pessoa.split(",").map(s => s.trim()).filter(Boolean);
       for (const nome of nomes) {
         if (!peopleCatalog.includes(nome)) peopleCatalog.push(nome);
       }
